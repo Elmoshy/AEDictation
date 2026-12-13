@@ -58,6 +58,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          name: AEDictation ${{ github.ref_name }}
+          body: |
+            ### AEDictation ${{ github.ref_name }}
+
+            | Download | What it is |
+            | --- | --- |
+            | `AEDictation-Setup-2.2.0.exe` | Installer: Start menu + desktop shortcuts, optional autostart, normal uninstall. |
+            | `AEDictation-portable-win-x64.zip` | Portable: extract anywhere and run `AEDictation.exe`. |
+            | `AEDictation-source.zip` | Complete source code of this exact build (no git history). |
+
+            Needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (already installed on most Windows 10/11 PCs).
+
+            **Windows may warn about this file.** The app is open source and is not code-signed yet, so Windows SmartScreen can show "Windows protected your PC". Click **More info**, then **Run anyway**. Nothing about the app is hidden: the full source of this build is the third download.
           files: |
             AEDictation-portable-win-x64.zip
             AEDictation-source.zip

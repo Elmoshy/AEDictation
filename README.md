@@ -44,6 +44,25 @@ Every build produces three files (GitHub Actions artifacts, and the release page
 
 The portable and installed builds are framework-dependent: they need the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (about 55 MB, already present on most Windows 10/11 PCs). Keeping them framework-dependent is what keeps the download around 130 KB.
 
+## Install from the release page
+
+Open [Releases](https://github.com/Elmoshy/AEDictation/releases) and pick one file:
+
+- `AEDictation-Setup-2.2.0.exe` - installer (recommended).
+- `AEDictation-portable-win-x64.zip` - portable, extract and run.
+- `AEDictation-source.zip` - source code of that exact build.
+
+### Windows SmartScreen
+
+The builds are **not code-signed**, because a code-signing certificate costs money. Windows therefore shows one of these the first time:
+
+- "Windows protected your PC" (SmartScreen) - click **More info**, then **Run anyway**.
+- "Unknown publisher" (UAC) - click **Yes**.
+
+To remove the prompt before running a file you trust, right-click it, choose **Properties**, tick **Unblock**, and press OK. In PowerShell the same thing is `Unblock-File .\AEDictation-Setup-2.2.0.exe`.
+
+Code signing is the only real fix. The practical free route for an open-source project is a free open-source certificate (Certum) or SignPath Foundation; both need a one-time identity check by the provider.
+
 ## Build
 
 Target: Windows x64, .NET 8 WPF.
