@@ -1,0 +1,64 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish (portable, framework-dependent)
+        run: dotnet publish AEDictation.csproj -c Release -r win-x64 -o out
+
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive -Path out\* -DestinationPath AEDictation-portable-win-x64.zip -Force
+
+      - name: Source zip
+        shell: pwsh
+        run: git archive --format=zip -o AEDictation-source.zip HEAD
+
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (!(Test-Path $iscc)) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          & $iscc "installer\aedictation.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist
+
+      - name: Upload portable
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEDictation-portable-win-x64
+          path: AEDictation-portable-win-x64.zip
+
+      - name: Upload source
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEDictation-source
+          path: AEDictation-source.zip
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEDictation-setup
+          path: dist/AEDictation-Setup-*.exe
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            AEDictation-portable-win-x64.zip
+            AEDictation-source.zip
+            dist/AEDictation-Setup-*.exe

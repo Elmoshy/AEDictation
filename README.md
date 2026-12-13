@@ -1,0 +1,72 @@
+<p align="center">
+  <img src="Assets/icon_256.png" width="112" alt="AEDictation icon">
+</p>
+
+# AEDictation
+
+Version 2.2.0 - a lightweight Windows tray dictation app. Press a hotkey, speak, then press again or stop talking. The app transcribes the captured audio through a cloud speech API and pastes the result into the focused application.
+
+## Speech providers
+
+Choose one provider in Settings:
+
+- **Google Gemini** — default model **`gemini-3.5-transcribe`**: measured on a 14.5s Egyptian-Arabic clip, it answered in 1.35–1.38s on every run, while `gemini-2.5-flash` answered 1.4s once then 8–9s, and `gemini-3.5-flash` once took 72s. Thinking is disabled on the chat models (`thinkingBudget: 0` on 2.5, `thinkingLevel: MINIMAL` on 3.x); the dedicated transcribe models reject any thinking config, so they are called without it. If Google retires a model (404) the app switches and saves, and if a model is busy (503/429) that one recording is retried on `gemini-3.1-flash-lite`.
+- **Groq — Whisper Large v3 Turbo**: fast multilingual transcription through the OpenAI-compatible speech-to-text endpoint.
+- **Deepgram — Nova-3**: supports Egyptian Arabic (ar-EG), English, and multilingual mode for mixed Arabic/English speech.
+
+Each provider uses its own API key and keeps it when you switch providers. Keys are stored locally in %APPDATA%\AEDictation\settings.json. The app does not bundle a key or proxy requests through a third-party server.
+
+## Language modes
+
+- **Arabic only**: asks the provider to transcribe Arabic. Deepgram uses the Egyptian Arabic locale (ar-EG).
+- **English only**: transcribes English.
+- **Arabic + English**: preserves both languages as spoken without translating. Groq uses multilingual detection; Deepgram uses Nova-3 multilingual mode.
+
+## Features
+
+- Global hotkey to start and stop dictation
+- Automatic stop after approximately 1.2 seconds of silence following speech
+- Leading and trailing silence trimming before upload
+- Small floating indicator with live waveform, timer, and processing state
+- Custom hotkeys for dictation, Calculator, opening a file/app/URL, and media controls
+- Dark settings window with provider-specific API key links
+- No local speech model downloads or background inference
+
+## Download
+
+Every build produces three files (GitHub Actions artifacts, and the release page for tags):
+
+| File | What it is |
+| --- | --- |
+| `AEDictation-Setup-2.2.0.exe` | Installer. Adds Start menu and desktop shortcuts, optional autostart, and a normal uninstaller. |
+| `AEDictation-portable-win-x64.zip` | Portable build. Extract anywhere and run `AEDictation.exe`; nothing is written outside `%APPDATA%\AEDictation`. |
+| `AEDictation-source.zip` | Full source code of that exact build (no `.git` history). |
+
+The portable and installed builds are framework-dependent: they need the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (about 55 MB, already present on most Windows 10/11 PCs). Keeping them framework-dependent is what keeps the download around 130 KB.
+
+## Build
+
+Target: Windows x64, .NET 8 WPF.
+
+Requires the .NET 8 SDK. You do not need to build locally.
+
+Pushing to `main` starts GitHub Actions, which publishes the three artifacts above. The installer is compiled with Inno Setup. You can also run the workflow manually from the Actions tab.
+
+## Setup
+
+1. Run the installer, or extract the portable zip and run `AEDictation.exe`.
+2. Open the tray menu and select Settings.
+3. Choose Google Gemini, Groq, or Deepgram.
+4. Use Get API key to create a key with the selected provider, then paste it into the API key field.
+5. Choose Arabic, English, or mixed Arabic + English.
+6. Save settings and use the configured dictation hotkey.
+
+Provider documentation:
+- Groq speech-to-text: https://console.groq.com/docs/speech-to-text
+- Deepgram Nova-3 languages: https://developers.deepgram.com/docs/models-languages-overview
+
+Settings and logs are stored in `%APPDATA%\AEDictation\`.
+
+## Privacy and API keys
+
+The repository contains **no API keys**. Keys are typed by the user in Settings and stored only on that PC, in `%APPDATA%\AEDictation\settings.json`. No key is compiled into the app and no request is proxied through a third-party server.
