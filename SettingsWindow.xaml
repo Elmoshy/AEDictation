@@ -377,13 +377,33 @@
                         </StackPanel>
                     </Border>
 
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Microphone" Style="{StaticResource Label}"/>
+                            <ComboBox x:Name="MicBox" SelectedValuePath="Tag"/>
+                            <TextBlock Text="Applies to the next recording. Leave it on System default unless the wrong microphone keeps getting picked."
+                                       Style="{StaticResource Sub}"/>
+
+                            <TextBlock Text="Stop automatically after" Style="{StaticResource Label}" Margin="0,16,0,6"/>
+                            <ComboBox x:Name="SilenceBox" SelectedValuePath="Tag">
+                                <ComboBoxItem Content="Off - press the hotkey to stop" Tag="0"/>
+                                <ComboBoxItem Content="0.8 seconds of silence" Tag="800"/>
+                                <ComboBoxItem Content="1.2 seconds of silence" Tag="1200"/>
+                                <ComboBoxItem Content="1.8 seconds of silence" Tag="1800"/>
+                                <ComboBoxItem Content="2.5 seconds of silence" Tag="2500"/>
+                            </ComboBox>
+                            <TextBlock Text="A longer pause helps if you think while you speak. No recording runs longer than 3 minutes."
+                                       Style="{StaticResource Sub}"/>
+                        </StackPanel>
+                    </Border>
+
                     <Border Style="{StaticResource CardStyle}" Margin="0">
                         <StackPanel>
                             <TextBlock Text="How recording works" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,4"
                                        Text="1. Press your dictation hotkey. A small pill appears at the bottom of the screen."/>
                             <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,4"
-                                       Text="2. Speak. When you stop for about 1.2 seconds, recording stops by itself (or press the hotkey again)."/>
+                                       Text="2. Speak. When you stop talking for the pause you chose (1.2 seconds by default), recording stops by itself, or press the hotkey again."/>
                             <TextBlock Style="{StaticResource Sub}"
                                        Text="3. The text is pasted into the window you were typing in. Leading and trailing silence is trimmed before upload."/>
                         </StackPanel>
@@ -474,7 +494,7 @@
                 <!-- about page -->
                 <StackPanel x:Name="AboutPage" Visibility="Collapsed">
                     <TextBlock Text="About" Style="{StaticResource H1}"/>
-                    <TextBlock Text="AEDictation 2.2.1 - a small tray app for fast Arabic and English voice typing."
+                    <TextBlock Text="AEDictation 2.2.2 - a small tray app for fast Arabic and English voice typing."
                                Style="{StaticResource Sub}" Margin="0,4,0,16"/>
 
                     <Border Style="{StaticResource CardStyle}">
@@ -485,7 +505,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Version" Foreground="{StaticResource Muted}"/>
-                                <TextBlock Grid.Column="1" Text="2.2.1"/>
+                                <TextBlock Grid.Column="1" Text="2.2.2"/>
                             </Grid>
                             <Grid Margin="0,10,0,0">
                                 <Grid.ColumnDefinitions>
@@ -519,6 +539,8 @@
                             </StackPanel>
                             <TextBlock Text="%APPDATA%\AEDictation - settings.json and dictate.log"
                                        Style="{StaticResource Sub}"/>
+                            <CheckBox x:Name="LogChk" Margin="0,12,0,0"
+                                      Content="Keep the transcribed text in the log (off is more private)"/>
                         </StackPanel>
                     </Border>
 

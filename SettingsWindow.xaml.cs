@@ -34,6 +34,17 @@ namespace AEDictation
             ModelBox.Text = s.GeminiModel ?? "gemini-3.5-transcribe";
             LanguageBox.SelectedValue = s.Language ?? "ar-en";
             StartupChk.IsChecked = Startup.IsEnabled();
+
+            SilenceBox.SelectedValue = s.SilenceMs.ToString();
+            if (SilenceBox.SelectedIndex < 0) SilenceBox.SelectedValue = "1200";
+
+            MicBox.Items.Add(new ComboBoxItem { Content = "System default", Tag = "-1" });
+            foreach (var d in AudioRecorder.GetDevices())
+                MicBox.Items.Add(new ComboBoxItem { Content = d.Name, Tag = d.Index.ToString() });
+            MicBox.SelectedValue = s.MicDevice.ToString();
+            if (MicBox.SelectedIndex < 0) MicBox.SelectedIndex = 0;
+
+            LogChk.IsChecked = s.LogTranscripts;
             _loading = false;
 
             UpdateProviderHelp();
@@ -218,6 +229,17 @@ namespace AEDictation
             _s.Language = LanguageBox.SelectedValue as string ?? "ar-en";
             _s.StartWithWindows = StartupChk.IsChecked == true;
             Startup.Set(_s.StartWithWindows);
+
+            int silence;
+            if (!int.TryParse(SilenceBox.SelectedValue as string, out silence)) silence = 1200;
+            _s.SilenceMs = silence;
+
+            int mic;
+            if (!int.TryParse(MicBox.SelectedValue as string, out mic)) mic = -1;
+            _s.MicDevice = mic;
+
+            _s.LogTranscripts = LogChk.IsChecked == true;
+
             _s.Save();
             base.OnClosing(e);
         }

@@ -116,6 +116,8 @@ namespace AEDictation
             }
             try
             {
+                _audio.DeviceId = _s.MicDevice;
+                _audio.SilenceMs = _s.SilenceMs;
                 _audio.Start();
                 _recSw = Stopwatch.StartNew();
                 _ind.ShowRecording();
@@ -157,7 +159,8 @@ namespace AEDictation
                     await Paster.PasteAsync(text);
                     swPaste.Stop();
                     _ind.ShowDone(text);
-                    Log.Write("text: " + text);
+                    if (_s.LogTranscripts) Log.Write("text: " + text);
+                    else Log.Write("text: " + text.Length + " chars (transcript not logged)");
                     Log.Write("timing total: recorded=" + recordedMs + "ms"
                         + " audioSec=" + (pcm.Length / 2 / AudioService.SampleRate)
                         + " audioKB=" + (pcm.Length / 1024)

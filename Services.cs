@@ -49,6 +49,21 @@ namespace AEDictation
         private readonly AudioRecorder _r;
 
         public bool IsRecording => _r.IsRecording;
+
+        /// <summary>waveIn device index, or -1 for the system default.</summary>
+        public int DeviceId
+        {
+            get => _r.DeviceId;
+            set => _r.DeviceId = value;
+        }
+
+        /// <summary>Silence in milliseconds that stops a recording. 0 = never.</summary>
+        public int SilenceMs
+        {
+            get => _r.SilenceMs;
+            set => _r.SilenceMs = value;
+        }
+
         public event Action<float> Level;
         public event Action SilenceTimeout;
 
@@ -426,14 +441,17 @@ namespace AEDictation
         public static async Task PasteAsync(string text)
         {
             var d = Application.Current.Dispatcher;
-            string old = null;
-            bool hadText = false;
+
+            // back up the whole clipboard (text, image, files...), not only text:
+            // restoring just text used to throw away a screenshot the user had copied
+            System.Windows.IDataObject oldData = null;
+            bool hadData = false;
             await d.InvokeAsync(() =>
             {
                 try
                 {
-                    hadText = Clipboard.ContainsText();
-                    if (hadText) old = Clipboard.GetText();
+                    oldData = Clipboard.GetDataObject();
+                    hadData = oldData != null && oldData.GetFormats().Length > 0;
                 }
                 catch { }
                 for (int i = 0; i < 5; i++)
@@ -445,9 +463,14 @@ namespace AEDictation
             await Task.Delay(120);
             Keys.Send(0x11, false); Keys.Send(0x56, false);
             Keys.Send(0x56, true); Keys.Send(0x11, true);
-            await Task.Delay(300);
-            if (hadText)
-                await d.InvokeAsync(() => { try { Clipboard.SetText(old ?? ""); } catch { } });
+            // give the target app time to read the clipboard before restoring it
+            await Task.Delay(400);
+            if (hadData)
+                await d.InvokeAsync(() =>
+                {
+                    try { Clipboard.SetDataObject(oldData, true); }
+                    catch (Exception ex) { Log.Write("clipboard restore failed: " + ex.Message); }
+                });
         }
     }
 

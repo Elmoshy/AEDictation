@@ -4,6 +4,12 @@ using System.Runtime.InteropServices;
 
 namespace AEDictation
 {
+    public sealed class MicDevice
+    {
+        public int Index { get; set; }
+        public string Name { get; set; } = "";
+    }
+
     /// <summary>
     /// Records 16 kHz mono 16-bit PCM using the Windows waveIn API.
     /// No third-party libraries.
@@ -22,13 +28,20 @@ namespace AEDictation
         private int _inCallback;
         private readonly WaveInProc _callback;
 
-        // auto-stop: after real speech, ~1.2s of quiet ends the recording so the
-        // user doesn't have to press the hotkey again (and we send less audio)
+        // auto-stop: after real speech, a configurable pause ends the recording
+        // so the user doesn't have to press the hotkey again (and we send less
+        // audio). 0 disables auto-stop.
         public event Action SilenceTimeout;
         private DateTime _lastLoudUtc;
         private bool _speechSeen;
         private bool _autoStopFired;
-        private static readonly TimeSpan SilenceLimit = TimeSpan.FromMilliseconds(1200);
+
+        /// <summary>Milliseconds of quiet after speech that stop the recording. 0 = never.</summary>
+        public int SilenceMs { get; set; } = 1200;
+
+        /// <summary>waveIn device index, or -1 for the Windows default device.</summary>
+        public int DeviceId { get; set; } = -1;
+
         private static readonly TimeSpan MaxDuration = TimeSpan.FromSeconds(180);
         private DateTime _startedUtc;
         private const int SpeechPeakThreshold = 1200;   // ~4% of full scale
@@ -65,7 +78,14 @@ namespace AEDictation
                     cbSize = 0
                 };
 
-                int r = waveInOpen(out _hWaveIn, 0xFFFFFFFF, ref fmt, _callback, IntPtr.Zero, 0x00030000);
+                int r = waveInOpen(out _hWaveIn, DeviceId < 0 ? 0xFFFFFFFFu : (uint)DeviceId,
+                    ref fmt, _callback, IntPtr.Zero, 0x00030000);
+                if (r != 0 && DeviceId >= 0)
+                {
+                    // the selected microphone disappeared (USB unplugged, ...)
+                    Log.Write("mic device " + DeviceId + " open failed: " + r + ", using the default device");
+                    r = waveInOpen(out _hWaveIn, 0xFFFFFFFFu, ref fmt, _callback, IntPtr.Zero, 0x00030000);
+                }
                 if (r != 0)
                     throw new InvalidOperationException("waveInOpen failed: " + r);
 
@@ -117,6 +137,27 @@ namespace AEDictation
         public void Dispose()
         {
             Stop();
+        }
+
+        /// <summary>Recording devices reported by winmm, in system order.</summary>
+        public static List<MicDevice> GetDevices()
+        {
+            var list = new List<MicDevice>();
+            try
+            {
+                int count = waveInGetNumDevs();
+                for (int i = 0; i < count; i++)
+                {
+                    WaveInCaps caps;
+                    int r = waveInGetDevCaps((UIntPtr)i, out caps, Marshal.SizeOf(typeof(WaveInCaps)));
+                    string name = r == 0 && !string.IsNullOrWhiteSpace(caps.szPname)
+                        ? caps.szPname.Trim()
+                        : "Microphone " + (i + 1);
+                    list.Add(new MicDevice { Index = i, Name = name });
+                }
+            }
+            catch (Exception e) { Log.Write("mic enumeration failed: " + e.Message); }
+            return list;
         }
 
         private void AddBuffer()
@@ -173,13 +214,14 @@ namespace AEDictation
                     Level?.Invoke(level);
 
                     var now = DateTime.UtcNow;
+                    int silenceMs = SilenceMs;
                     if (peak > SpeechPeakThreshold)
                     {
                         _speechSeen = true;
                         _lastLoudUtc = now;
                     }
-                    else if (!_autoStopFired && _speechSeen && _pcm.Count > SampleRate
-                             && (now - _lastLoudUtc) >= SilenceLimit)
+                    else if (!_autoStopFired && _speechSeen && silenceMs > 0 && _pcm.Count > SampleRate
+                             && (now - _lastLoudUtc).TotalMilliseconds >= silenceMs)
                     {
                         // fired outside the lock above, so Stop() can take it now
                         _autoStopFired = true;
@@ -253,6 +295,27 @@ namespace AEDictation
             public IntPtr lpNext;
             public IntPtr reserved;
         }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct WaveInCaps
+        {
+            public ushort wMid;
+            public ushort wPid;
+            public uint vDriverVersion;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string szPname;
+            public uint dwFormats;
+            public ushort wChannels;
+            public ushort wReserved1;
+        }
+
+        [DllImport("winmm.dll", ExactSpelling = true)]
+        private static extern int waveInGetNumDevs();
+
+        // waveInGetDevCapsW is the only exported spelling (there is no plain
+        // "waveInGetDevCaps" entry point), so name it explicitly
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true, EntryPoint = "waveInGetDevCapsW")]
+        private static extern int waveInGetDevCaps(UIntPtr uDeviceID, out WaveInCaps lpCaps, int cbCaps);
 
         [DllImport("winmm.dll")]
         private static extern int waveInOpen(out IntPtr hWaveIn, uint uDeviceID, ref WaveFormatEx lpFormat, WaveInProc dwCallback, IntPtr dwInstance, uint fdwOpen);

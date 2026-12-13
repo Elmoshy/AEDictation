@@ -105,6 +105,11 @@ namespace AEDictation
         [JsonPropertyName("deepgram_api_key")] public string DeepgramApiKey { get; set; } = "";
         [JsonPropertyName("language")] public string Language { get; set; } = "";
 
+        // recording behaviour
+        [JsonPropertyName("silence_ms")] public int SilenceMs { get; set; } = 1200;  // 0 = never auto-stop
+        [JsonPropertyName("mic_device")] public int MicDevice { get; set; } = -1;    // -1 = system default
+        [JsonPropertyName("log_transcripts")] public bool LogTranscripts { get; set; }
+
         // Read settings written by the older single-provider builds without
         // reusing a Gemini key with another provider.
         [JsonPropertyName("api_key")] public string LegacyGeminiKey { get; set; } = "";
@@ -179,6 +184,9 @@ namespace AEDictation
                 s.Language = s.LegacyGeminiLanguage == "ar" ? "ar" : "ar-en";
             if (s.Language != "ar" && s.Language != "en" && s.Language != "ar-en")
                 s.Language = "ar-en";
+
+            if (s.SilenceMs < 0 || s.SilenceMs > 10000) s.SilenceMs = 1200;
+            if (s.MicDevice < -1) s.MicDevice = -1;
 
             if (s.Actions == null || s.Actions.Count == 0)
             {
