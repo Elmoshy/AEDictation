@@ -357,7 +357,7 @@
                                 <TextBox x:Name="ApiBox" FlowDirection="LeftToRight"
                                          ToolTip="Paste your provider API key here"/>
                             </DockPanel>
-                            <TextBlock Text="Stored only on this PC, in your Windows user profile. Each provider keeps its own key."
+                            <TextBlock Text="Encrypted with Windows DPAPI for your account and stored only on this PC. Each provider keeps its own key."
                                        Style="{StaticResource Sub}"/>
                             <TextBlock x:Name="ProviderHelp" Foreground="{StaticResource Accent}" FontSize="12"
                                        Margin="0,10,0,0" TextWrapping="Wrap"/>
@@ -474,7 +474,7 @@
                 <!-- about page -->
                 <StackPanel x:Name="AboutPage" Visibility="Collapsed">
                     <TextBlock Text="About" Style="{StaticResource H1}"/>
-                    <TextBlock Text="AEDictation 2.2 - a small tray app for fast Arabic and English voice typing."
+                    <TextBlock Text="AEDictation 2.2.1 - a small tray app for fast Arabic and English voice typing."
                                Style="{StaticResource Sub}" Margin="0,4,0,16"/>
 
                     <Border Style="{StaticResource CardStyle}">
@@ -485,7 +485,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Version" Foreground="{StaticResource Muted}"/>
-                                <TextBlock Grid.Column="1" Text="2.2.0"/>
+                                <TextBlock Grid.Column="1" Text="2.2.1"/>
                             </Grid>
                             <Grid Margin="0,10,0,0">
                                 <Grid.ColumnDefinitions>

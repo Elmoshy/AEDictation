@@ -142,7 +142,7 @@ namespace AEDictation
             }
         }
 
-        public static Task<string> TranscribeAsync(AppSettings settings, byte[] pcm)
+        public static async Task<string> TranscribeAsync(AppSettings settings, byte[] pcm)
         {
             if (settings == null) throw new ArgumentNullException(nameof(settings));
             if (pcm == null || pcm.Length == 0)
@@ -151,10 +151,42 @@ namespace AEDictation
                 throw new InvalidOperationException("Add your " + settings.ProviderName + " API key in Settings");
 
             if (string.Equals(settings.Provider, "gemini", StringComparison.OrdinalIgnoreCase))
-                return TranscribeGeminiAsync(settings, pcm);
-            return string.Equals(settings.Provider, "deepgram", StringComparison.OrdinalIgnoreCase)
-                ? TranscribeDeepgramAsync(settings, pcm)
-                : TranscribeGroqAsync(settings, pcm);
+                return await TranscribeGeminiAsync(settings, pcm);
+
+            // Groq and Deepgram used to be one-shot: a single 429/503 or a dropped
+            // connection failed the whole dictation. Retry transient errors twice.
+            bool deepgram = string.Equals(settings.Provider, "deepgram", StringComparison.OrdinalIgnoreCase);
+            Exception last = null;
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    return deepgram
+                        ? await TranscribeDeepgramAsync(settings, pcm)
+                        : await TranscribeGroqAsync(settings, pcm);
+                }
+                catch (TaskCanceledException)
+                {
+                    throw new InvalidOperationException("Request timed out. Check the connection and try again.");
+                }
+                catch (Exception ex) when (attempt < 3 && IsTransient(ex))
+                {
+                    last = ex;
+                    Log.Write("retry " + attempt + "/3 after: " + ex.Message);
+                    await Task.Delay(600 * attempt);
+                }
+            }
+            throw last ?? new InvalidOperationException("Transcription failed");
+        }
+
+        private static bool IsTransient(Exception ex)
+        {
+            if (ex is HttpRequestException) return true;
+            string m = ex.Message ?? "";
+            return m.StartsWith("Groq API 429", StringComparison.Ordinal)
+                || m.StartsWith("Deepgram API 429", StringComparison.Ordinal)
+                || m.StartsWith("Groq API 5", StringComparison.Ordinal)
+                || m.StartsWith("Deepgram API 5", StringComparison.Ordinal);
         }
 
         private static async Task<string> TranscribeGroqAsync(AppSettings s, byte[] pcm)

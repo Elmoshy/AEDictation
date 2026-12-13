@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Input;
@@ -145,6 +147,14 @@ namespace AEDictation
 
             if (s == null) s = new AppSettings();
 
+            // keys written by older builds are plain text; upgrade them on load
+            bool plainKeys = Secret.NeedsProtection(s.GeminiApiKey)
+                          || Secret.NeedsProtection(s.GroqApiKey)
+                          || Secret.NeedsProtection(s.DeepgramApiKey);
+            s.GeminiApiKey = Secret.Unprotect(s.GeminiApiKey);
+            s.GroqApiKey = Secret.Unprotect(s.GroqApiKey);
+            s.DeepgramApiKey = Secret.Unprotect(s.DeepgramApiKey);
+
             // Older builds stored the Gemini key/model at the root level.
             if (string.IsNullOrWhiteSpace(s.GeminiApiKey) && !string.IsNullOrWhiteSpace(s.LegacyGeminiKey))
                 s.GeminiApiKey = s.LegacyGeminiKey.Trim();
@@ -183,6 +193,10 @@ namespace AEDictation
             s.LegacyGeminiKey = "";
             s.LegacyGeminiModel = "";
             s.LegacyGeminiLanguage = "";
+
+            // rewrite once so a migrated or legacy plain-text key becomes
+            // encrypted (and the file is written atomically from now on)
+            if (plainKeys || Secret.NeedsProtection(s.GeminiApiKey)) s.Save();
             return s;
         }
 
@@ -191,9 +205,135 @@ namespace AEDictation
             try
             {
                 Directory.CreateDirectory(Dir);
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Opt));
+
+                // API keys are never written in plain text: DPAPI encrypts them
+                // for the current Windows user only
+                var node = JsonSerializer.SerializeToNode(this, Opt).AsObject();
+                node["gemini_api_key"] = Secret.Protect(GeminiApiKey);
+                node["groq_api_key"] = Secret.Protect(GroqApiKey);
+                node["deepgram_api_key"] = Secret.Protect(DeepgramApiKey);
+                string json = node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+
+                // write to a temp file first: a crash or power loss mid-write can
+                // no longer leave a truncated settings.json (that wiped the keys)
+                string tmp = FilePath + ".tmp";
+                string bak = FilePath + ".bak";
+                File.WriteAllText(tmp, json);
+                if (File.Exists(FilePath))
+                {
+                    try { File.Replace(tmp, FilePath, bak, true); }
+                    catch
+                    {
+                        File.Copy(tmp, FilePath, true);
+                        try { File.Delete(tmp); } catch { }
+                    }
+                }
+                else File.Move(tmp, FilePath);
             }
             catch (Exception e) { Log.Write("settings save failed: " + e.Message); }
+        }
+    }
+
+    /// <summary>
+    /// Encrypts API keys with the Windows Data Protection API (crypt32), so a
+    /// copied settings.json cannot be read on another PC or by another user.
+    /// No third-party package: plain P/Invoke.
+    /// </summary>
+    internal static class Secret
+    {
+        private const string Prefix = "dpapi:";
+        private const int UIForbidden = 0x1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DataBlob
+        {
+            public int cbData;
+            public IntPtr pbData;
+        }
+
+        [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CryptProtectData(ref DataBlob pDataIn, string szDataDescr,
+            IntPtr pOptionalEntropy, IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DataBlob pDataOut);
+
+        [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool CryptUnprotectData(ref DataBlob pDataIn, IntPtr ppszDataDescr,
+            IntPtr pOptionalEntropy, IntPtr pvReserved, IntPtr pPromptStruct, int dwFlags, out DataBlob pDataOut);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr LocalFree(IntPtr hMem);
+
+        public static bool IsProtected(string value) =>
+            !string.IsNullOrEmpty(value) && value.StartsWith(Prefix, StringComparison.Ordinal);
+
+        public static bool NeedsProtection(string value) =>
+            !string.IsNullOrWhiteSpace(value) && !IsProtected(value);
+
+        public static string Protect(string plain)
+        {
+            if (string.IsNullOrWhiteSpace(plain)) return "";
+            if (IsProtected(plain)) return plain;
+            try
+            {
+                byte[] data = Encoding.UTF8.GetBytes(plain);
+                var input = new DataBlob { cbData = data.Length, pbData = Marshal.AllocHGlobal(data.Length) };
+                try
+                {
+                    Marshal.Copy(data, 0, input.pbData, data.Length);
+                    DataBlob output;
+                    if (!CryptProtectData(ref input, "AEDictation API key", IntPtr.Zero,
+                            IntPtr.Zero, IntPtr.Zero, UIForbidden, out output))
+                        return plain;   // never lose the key because of an API failure
+                    try
+                    {
+                        byte[] enc = new byte[output.cbData];
+                        Marshal.Copy(output.pbData, enc, 0, enc.Length);
+                        return Prefix + Convert.ToBase64String(enc);
+                    }
+                    finally { LocalFree(output.pbData); }
+                }
+                finally { Marshal.FreeHGlobal(input.pbData); }
+            }
+            catch (Exception e)
+            {
+                Log.Write("key protect failed: " + e.Message);
+                return plain;
+            }
+        }
+
+        public static string Unprotect(string stored)
+        {
+            if (string.IsNullOrWhiteSpace(stored)) return "";
+            if (!IsProtected(stored)) return stored.Trim();
+            try
+            {
+                byte[] enc = Convert.FromBase64String(stored.Substring(Prefix.Length));
+                if (enc.Length == 0) return "";
+                var input = new DataBlob { cbData = enc.Length, pbData = Marshal.AllocHGlobal(enc.Length) };
+                try
+                {
+                    Marshal.Copy(enc, 0, input.pbData, enc.Length);
+                    DataBlob output;
+                    if (!CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero,
+                            IntPtr.Zero, UIForbidden, out output))
+                    {
+                        Log.Write("key unprotect failed: Windows error " + Marshal.GetLastWin32Error());
+                        return "";
+                    }
+                    try
+                    {
+                        byte[] plain = new byte[output.cbData];
+                        Marshal.Copy(output.pbData, plain, 0, plain.Length);
+                        return Encoding.UTF8.GetString(plain);
+                    }
+                    finally { LocalFree(output.pbData); }
+                }
+                finally { Marshal.FreeHGlobal(input.pbData); }
+            }
+            catch (Exception e)
+            {
+                Log.Write("key unprotect failed: " + e.Message);
+                return "";
+            }
         }
     }
 }

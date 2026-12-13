@@ -4,7 +4,7 @@
 
 # AEDictation
 
-Version 2.2.0 - a lightweight Windows tray dictation app. Press a hotkey, speak, then press again or stop talking. The app transcribes the captured audio through a cloud speech API and pastes the result into the focused application.
+Version 2.2.1 - a lightweight Windows tray dictation app. Press a hotkey, speak, then press again or stop talking. The app transcribes the captured audio through a cloud speech API and pastes the result into the focused application.
 
 ## Speech providers
 
@@ -14,7 +14,7 @@ Choose one provider in Settings:
 - **Groq — Whisper Large v3 Turbo**: fast multilingual transcription through the OpenAI-compatible speech-to-text endpoint.
 - **Deepgram — Nova-3**: supports Egyptian Arabic (ar-EG), English, and multilingual mode for mixed Arabic/English speech.
 
-Each provider uses its own API key and keeps it when you switch providers. Keys are stored locally in %APPDATA%\AEDictation\settings.json. The app does not bundle a key or proxy requests through a third-party server.
+Each provider uses its own API key and keeps it when you switch providers. Keys are encrypted with the Windows Data Protection API (DPAPI) for the current Windows account and stored in %APPDATA%\AEDictation\settings.json; copying that file to another PC or user account does not expose them. The app does not bundle a key or proxy requests through a third-party server.
 
 ## Language modes
 
@@ -31,6 +31,8 @@ Each provider uses its own API key and keeps it when you switch providers. Keys 
 - Custom hotkeys for dictation, Calculator, opening a file/app/URL, and media controls
 - Dark settings window with provider-specific API key links
 - No local speech model downloads or background inference
+- Automatic retry (twice) on rate limits, 5xx and dropped connections for Groq and Deepgram
+- Settings written atomically with a timestamp-free backup, so a crash cannot corrupt them
 
 ## Download
 
@@ -38,7 +40,7 @@ Every build produces three files (GitHub Actions artifacts, and the release page
 
 | File | What it is |
 | --- | --- |
-| `AEDictation-Setup-2.2.0.exe` | Installer. Adds Start menu and desktop shortcuts, optional autostart, and a normal uninstaller. |
+| `AEDictation-Setup-2.2.1.exe` | Installer. Adds Start menu and desktop shortcuts, optional autostart, and a normal uninstaller. |
 | `AEDictation-portable-win-x64.zip` | Portable build. Extract anywhere and run `AEDictation.exe`; nothing is written outside `%APPDATA%\AEDictation`. |
 | `AEDictation-source.zip` | Full source code of that exact build (no `.git` history). |
 
@@ -48,7 +50,7 @@ The portable and installed builds are framework-dependent: they need the [.NET 8
 
 Open [Releases](https://github.com/Elmoshy/AEDictation/releases) and pick one file:
 
-- `AEDictation-Setup-2.2.0.exe` - installer (recommended).
+- `AEDictation-Setup-2.2.1.exe` - installer (recommended).
 - `AEDictation-portable-win-x64.zip` - portable, extract and run.
 - `AEDictation-source.zip` - source code of that exact build.
 
@@ -59,7 +61,7 @@ The builds are **not code-signed**, because a code-signing certificate costs mon
 - "Windows protected your PC" (SmartScreen) - click **More info**, then **Run anyway**.
 - "Unknown publisher" (UAC) - click **Yes**.
 
-To remove the prompt before running a file you trust, right-click it, choose **Properties**, tick **Unblock**, and press OK. In PowerShell the same thing is `Unblock-File .\AEDictation-Setup-2.2.0.exe`.
+To remove the prompt before running a file you trust, right-click it, choose **Properties**, tick **Unblock**, and press OK. In PowerShell the same thing is `Unblock-File .\AEDictation-Setup-2.2.1.exe`.
 
 Code signing is the only real fix. The practical free route for an open-source project is a free open-source certificate (Certum) or SignPath Foundation; both need a one-time identity check by the provider.
 

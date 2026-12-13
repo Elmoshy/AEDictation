@@ -18,6 +18,8 @@ namespace AEDictation
         private readonly object _lock = new object();
         private readonly List<byte> _pcm = new List<byte>();
         private volatile bool _active;
+        private volatile bool _closing;
+        private int _inCallback;
         private readonly WaveInProc _callback;
 
         // auto-stop: after real speech, ~1.2s of quiet ends the recording so the
@@ -70,6 +72,7 @@ namespace AEDictation
                 for (int i = 0; i < Buffers; i++)
                     AddBuffer();
 
+                _closing = false;
                 r = waveInStart(_hWaveIn);
                 if (r != 0)
                 {
@@ -85,15 +88,30 @@ namespace AEDictation
 
         public byte[] Stop()
         {
+            bool wasActive;
             lock (_lock)
             {
-                if (!_active) return new byte[0];
+                wasActive = _active;
                 _active = false;
-                waveInReset(_hWaveIn);
-                byte[] data = _pcm.ToArray();
-                Close();
-                return data;
+                _closing = true;
             }
+            if (!wasActive) return new byte[0];
+
+            waveInStop(_hWaveIn);
+            waveInReset(_hWaveIn);
+
+            // The driver can still be inside Callback right now. Freeing the
+            // headers/buffers before it returns crashed the app (access
+            // violation), so wait for the in-flight callback to finish first.
+            // No lock is held here: the callback takes it for a moment.
+            DateTime deadline = DateTime.UtcNow.AddSeconds(2);
+            while (System.Threading.Volatile.Read(ref _inCallback) > 0 && DateTime.UtcNow < deadline)
+                System.Threading.Thread.Sleep(5);
+
+            byte[] data;
+            lock (_lock) data = _pcm.ToArray();
+            Close();
+            return data;
         }
 
         public void Dispose()
@@ -131,6 +149,7 @@ namespace AEDictation
             const int WIM_DATA = 0x3C0;
             if (uMsg != WIM_DATA || !_active) return;
 
+            System.Threading.Interlocked.Increment(ref _inCallback);
             IntPtr hdrPtr = dwParam1;
             try
             {
@@ -179,11 +198,13 @@ namespace AEDictation
                 // always recycle the buffer, even when the code above failed:
                 // otherwise the driver runs out of its 3 buffers and recording
                 // keeps showing "recording" while no audio is captured
-                if (_active)
+                if (_active && !_closing)
                 {
                     try { waveInAddBuffer(hIn, hdrPtr, Marshal.SizeOf(typeof(WaveHeader))); }
                     catch { }
                 }
+                // last: Stop() waits for this to reach zero before freeing memory
+                System.Threading.Interlocked.Decrement(ref _inCallback);
             }
         }
 

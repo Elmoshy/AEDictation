@@ -1,8 +1,8 @@
-; Inno Setup script for AEDictation
+﻿; Inno Setup script for AEDictation
 ; Build:  iscc installer\aedictation.iss   (after dotnet publish -o out)
 
 #define AppName "AEDictation"
-#define AppVersion "2.2.0"
+#define AppVersion "2.2.1"
 #define AppExe "AEDictation.exe"
 #define AppPublisher "AEDictation"
 
@@ -15,11 +15,11 @@ AppPublisher={#AppPublisher}
 AppPublisherURL=https://github.com/Elmoshy/AEDictation
 AppSupportURL=https://github.com/Elmoshy/AEDictation/issues
 AppUpdatesURL=https://github.com/Elmoshy/AEDictation/releases
-VersionInfoVersion=2.2.0.0
+VersionInfoVersion=2.2.1.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription=AEDictation Setup
 VersionInfoProductName={#AppName}
-VersionInfoProductVersion=2.2.0.0
+VersionInfoProductVersion=2.2.1.0
 VersionInfoCopyright=MIT License
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
