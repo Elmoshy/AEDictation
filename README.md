@@ -68,7 +68,7 @@ To remove the prompt before running a file you trust, right-click it, choose **P
 
 Code signing is the only real fix. See the [code signing policy](CODE_SIGNING.md) for how this project is built and what would be signed. Certum sells a reduced-price "Open Source" certificate (from about €25; the cloud version costs $58) that requires ID verification and a utility bill. SignPath Foundation signs open-source projects for free.
 
-### Code signing policy
+## Code signing policy
 
 Builds published so far are unsigned. The full policy that applies once signing is in place (what gets signed, who approves it, and the privacy statement) is in [CODE_SIGNING.md](CODE_SIGNING.md).
 
