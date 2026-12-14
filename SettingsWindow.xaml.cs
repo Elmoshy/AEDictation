@@ -31,7 +31,7 @@ namespace AEDictation
             ProviderBox.SelectedValue = s.Provider;
             _loadedProvider = s.Provider;
             ApiBox.Text = s.ActiveApiKey;
-            ModelBox.Text = s.GeminiModel ?? "gemini-3.5-transcribe";
+            ModelBox.Text = s.GeminiModel ?? "gemini-transcribe-1";
             LanguageBox.SelectedValue = s.Language ?? "ar-en";
             StartupChk.IsChecked = Startup.IsEnabled();
 
@@ -225,7 +225,7 @@ namespace AEDictation
             if (_capturing != null) EndCapture();
             _s.Provider = ProviderBox.SelectedValue as string ?? "gemini";
             SaveKeyFor(_s.Provider, ApiBox.Text);
-            _s.GeminiModel = string.IsNullOrWhiteSpace(ModelBox.Text) ? "gemini-3.5-transcribe" : ModelBox.Text.Trim();
+            _s.GeminiModel = string.IsNullOrWhiteSpace(ModelBox.Text) ? "gemini-transcribe-1" : ModelBox.Text.Trim();
             _s.Language = LanguageBox.SelectedValue as string ?? "ar-en";
             _s.StartWithWindows = StartupChk.IsChecked == true;
             Startup.Set(_s.StartWithWindows);

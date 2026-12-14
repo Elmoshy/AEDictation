@@ -339,14 +339,14 @@
                                 <TextBlock Text="Gemini model" Style="{StaticResource Label}"/>
                                 <ComboBox x:Name="ModelBox" IsEditable="True" IsTextSearchEnabled="False"
                                           FlowDirection="LeftToRight">
+                                    <ComboBoxItem Content="gemini-transcribe-1"/>
                                     <ComboBoxItem Content="gemini-3.5-transcribe"/>
-                                    <ComboBoxItem Content="gemini-3.1-flash-lite"/>
-                                    <ComboBoxItem Content="gemini-2.5-flash"/>
-                                    <ComboBoxItem Content="gemini-flash-lite-latest"/>
                                     <ComboBoxItem Content="gemini-3.5-flash-lite"/>
+                                    <ComboBoxItem Content="gemini-3.6-flash"/>
+                                    <ComboBoxItem Content="gemini-flash-lite-latest"/>
                                     <ComboBoxItem Content="gemini-3.5-flash"/>
                                 </ComboBox>
-                                <TextBlock Text="gemini-3.5-transcribe was the fastest and most stable in testing (about 1.4 s for a 14 s Arabic clip). Pick another model, or type any model your key supports."
+                                <TextBlock Text="gemini-transcribe-1 is the default: measured 0.63 s on a 7 s Egyptian-Arabic clip, against 0.77-1.56 s for gemini-3.5-transcribe and 2.3 s for gemini-3.1-flash-lite. Pick another model, or type any model your key supports."
                                            Style="{StaticResource Sub}"/>
                             </StackPanel>
 
@@ -494,7 +494,7 @@
                 <!-- about page -->
                 <StackPanel x:Name="AboutPage" Visibility="Collapsed">
                     <TextBlock Text="About" Style="{StaticResource H1}"/>
-                    <TextBlock Text="AEDictation 2.2.2 - a small tray app for fast Arabic and English voice typing."
+                    <TextBlock Text="AEDictation 2.2.3 - a small tray app for fast Arabic and English voice typing."
                                Style="{StaticResource Sub}" Margin="0,4,0,16"/>
 
                     <Border Style="{StaticResource CardStyle}">
@@ -505,7 +505,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Version" Foreground="{StaticResource Muted}"/>
-                                <TextBlock Grid.Column="1" Text="2.2.2"/>
+                                <TextBlock Grid.Column="1" Text="2.2.3"/>
                             </Grid>
                             <Grid Margin="0,10,0,0">
                                 <Grid.ColumnDefinitions>
@@ -523,7 +523,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Default model" Foreground="{StaticResource Muted}"/>
                                 <TextBlock Grid.Column="1" TextWrapping="Wrap"
-                                           Text="gemini-3.5-transcribe (fastest in testing, thinking disabled)"/>
+                                           Text="gemini-transcribe-1 (fastest measured, thinking disabled)"/>
                             </Grid>
                         </StackPanel>
                     </Border>

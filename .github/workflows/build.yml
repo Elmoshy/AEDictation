@@ -64,7 +64,7 @@ jobs:
 
             | Download | What it is |
             | --- | --- |
-            | `AEDictation-Setup-2.2.2.exe` | Installer: Start menu + desktop shortcuts, optional autostart, normal uninstall. |
+            | `AEDictation-Setup-2.2.3.exe` | Installer: Start menu + desktop shortcuts, optional autostart, normal uninstall. |
             | `AEDictation-portable-win-x64.zip` | Portable: extract anywhere and run `AEDictation.exe`. |
             | `AEDictation-source.zip` | Complete source code of this exact build (no git history). |
 

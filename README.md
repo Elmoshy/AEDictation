@@ -4,14 +4,25 @@
 
 # AEDictation
 
-Version 2.2.2 - a lightweight Windows tray dictation app. Press a hotkey, speak, then press again or stop talking. The app transcribes the captured audio through a cloud speech API and pastes the result into the focused application.
+Version 2.2.3 - a lightweight Windows tray dictation app. Press a hotkey, speak, then press again or stop talking. The app transcribes the captured audio through a cloud speech API and pastes the result into the focused application.
 
 ## Speech providers
 
 Choose one provider in Settings:
 
-- **Google Gemini** — default model **`gemini-3.5-transcribe`**: measured on a 14.5s Egyptian-Arabic clip, it answered in 1.35–1.38s on every run, while `gemini-2.5-flash` answered 1.4s once then 8–9s, and `gemini-3.5-flash` once took 72s. Thinking is disabled on the chat models (`thinkingBudget: 0` on 2.5, `thinkingLevel: MINIMAL` on 3.x); the dedicated transcribe models reject any thinking config, so they are called without it. If Google retires a model (404) the app switches and saves, and if a model is busy (503/429) that one recording is retried on `gemini-3.1-flash-lite`.
-- **Groq — Whisper Large v3 Turbo**: fast multilingual transcription through the OpenAI-compatible speech-to-text endpoint.
+- **Google Gemini** — default model **`gemini-transcribe-1`**. Measured on 2026-12-14, same 7s Egyptian-Arabic clip and same network, two runs each:
+
+  | Model | Time |
+  | --- | --- |
+  | `gemini-transcribe-1` | **0.63 s** |
+  | `gemini-3.5-transcribe` | 0.77–1.56 s |
+  | `gemini-3.5-flash-lite` | 0.94–1.09 s |
+  | `gemini-3.1-flash-lite` | 2.34 s |
+  | `gemini-flash-lite-latest` | 3.75 s |
+  | `gemini-3.5-flash` | 503 after 104 s |
+
+  `gemini-transcribe-1` is the default and `gemini-3.5-transcribe` is the safety net: if a model is retired (404) the app switches and saves, and if one is busy (503/429) that recording is retried on the fallback. Thinking is disabled on the chat models (`thinkingBudget: 0` on 2.5, `thinkingLevel: MINIMAL` on 3.x); the dedicated transcribe models reject any thinking config, so they are called without it.
+- **Groq — Whisper Large v3 Turbo**: the fastest provider measured (0.37–0.40 s on the same Arabic clip), through the OpenAI-compatible speech-to-text endpoint. No `prompt` field is sent: in testing it made `whisper-large-v3` translate Arabic to English instead of transcribing it.
 - **Deepgram — Nova-3**: supports Egyptian Arabic (ar-EG), English, and multilingual mode for mixed Arabic/English speech.
 
 Each provider uses its own API key and keeps it when you switch providers. Keys are encrypted with the Windows Data Protection API (DPAPI) for the current Windows account and stored in %APPDATA%\AEDictation\settings.json; copying that file to another PC or user account does not expose them. The app does not bundle a key or proxy requests through a third-party server.
@@ -43,7 +54,7 @@ Every build produces three files (GitHub Actions artifacts, and the release page
 
 | File | What it is |
 | --- | --- |
-| `AEDictation-Setup-2.2.2.exe` | Installer. Adds Start menu and desktop shortcuts, optional autostart, and a normal uninstaller. |
+| `AEDictation-Setup-2.2.3.exe` | Installer. Adds Start menu and desktop shortcuts, optional autostart, and a normal uninstaller. |
 | `AEDictation-portable-win-x64.zip` | Portable build. Extract anywhere and run `AEDictation.exe`; nothing is written outside `%APPDATA%\AEDictation`. |
 | `AEDictation-source.zip` | Full source code of that exact build (no `.git` history). |
 
@@ -53,7 +64,7 @@ The portable and installed builds are framework-dependent: they need the [.NET 8
 
 Open [Releases](https://github.com/Elmoshy/AEDictation/releases) and pick one file:
 
-- `AEDictation-Setup-2.2.2.exe` - installer (recommended).
+- `AEDictation-Setup-2.2.3.exe` - installer (recommended).
 - `AEDictation-portable-win-x64.zip` - portable, extract and run.
 - `AEDictation-source.zip` - source code of that exact build.
 
@@ -64,7 +75,7 @@ The builds are **not code-signed**, because a code-signing certificate costs mon
 - "Windows protected your PC" (SmartScreen) - click **More info**, then **Run anyway**.
 - "Unknown publisher" (UAC) - click **Yes**.
 
-To remove the prompt before running a file you trust, right-click it, choose **Properties**, tick **Unblock**, and press OK. In PowerShell the same thing is `Unblock-File .\AEDictation-Setup-2.2.2.exe`.
+To remove the prompt before running a file you trust, right-click it, choose **Properties**, tick **Unblock**, and press OK. In PowerShell the same thing is `Unblock-File .\AEDictation-Setup-2.2.3.exe`.
 
 Code signing is the only real fix. See the [code signing policy](CODE_SIGNING.md) for how this project is built and what would be signed. Certum sells a reduced-price "Open Source" certificate (from about €25; the cloud version costs $58) that requires ID verification and a utility bill. SignPath Foundation signs open-source projects for free.
 

@@ -219,12 +219,11 @@ namespace AEDictation
                 else if (s.Language == "en")
                     form.Add(new StringContent("en"), "language");
 
-                if (s.Language == "ar")
-                    form.Add(new StringContent("Egyptian Arabic. Transcribe exactly as spoken. Return only the words spoken."), "prompt");
-                else if (s.Language == "en")
-                    form.Add(new StringContent("English. Transcribe exactly as spoken. Return only the words spoken."), "prompt");
-                else
-                    form.Add(new StringContent("The speaker may switch between Egyptian Arabic and English. Preserve both languages as spoken. Do not translate."), "prompt");
+                // No "prompt" field on purpose. Measured on 2026-12-14: sending
+                // "Egyptian Arabic. Transcribe exactly as spoken..." made
+                // whisper-large-v3 return an English translation of Arabic audio
+                // instead of the Arabic text. Without the prompt the same clip
+                // came back verbatim. The language field is enough.
 
                 using (var req = new HttpRequestMessage(HttpMethod.Post,
                     "https://api.groq.com/openai/v1/audio/transcriptions"))
@@ -284,10 +283,14 @@ namespace AEDictation
 
         // ---------- Google Gemini ----------
 
-        // gemini-3.5-transcribe measured fastest and most stable on Arabic
-        // dictation (1.35-1.38s for a 14s clip); the lite/flash models
-        // fluctuated between 1.7s and 70s on the same request.
-        private const string GeminiFallbackModel = "gemini-3.1-flash-lite";
+        // Measured on 2026-12-14, same 7 s Egyptian-Arabic clip, same network,
+        // two runs each: gemini-transcribe-1 628/636 ms, gemini-3.5-transcribe
+        // 769/1559 ms, gemini-3.5-flash-lite 942/1092 ms, gemini-3.1-flash-lite
+        // 2335 ms, gemini-flash-lite-latest 3749 ms, gemini-3.5-flash 503 after
+        // 104 s. transcribe-1 won, so it is the default and 3.5-transcribe (the
+        // previous default, still fast) is the safety net.
+        private const string GeminiDefaultModel = "gemini-transcribe-1";
+        private const string GeminiFallbackModel = "gemini-3.5-transcribe";
 
         private static string GeminiPrompt(string language)
         {
@@ -347,7 +350,7 @@ namespace AEDictation
         {
             string model = forcedModel;
             if (string.IsNullOrWhiteSpace(model))
-                model = string.IsNullOrWhiteSpace(s.GeminiModel) ? GeminiFallbackModel : s.GeminiModel.Trim();
+                model = string.IsNullOrWhiteSpace(s.GeminiModel) ? GeminiDefaultModel : s.GeminiModel.Trim();
             string b64 = Convert.ToBase64String(BuildWav(pcm));
 
             // Thinking is OFF for the fastest reply (verified against the API):

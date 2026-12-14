@@ -100,7 +100,7 @@ namespace AEDictation
     {
         [JsonPropertyName("provider")] public string Provider { get; set; } = "";
         [JsonPropertyName("gemini_api_key")] public string GeminiApiKey { get; set; } = "";
-        [JsonPropertyName("gemini_model")] public string GeminiModel { get; set; } = "gemini-3.5-transcribe";
+        [JsonPropertyName("gemini_model")] public string GeminiModel { get; set; } = "gemini-transcribe-1";
         [JsonPropertyName("groq_api_key")] public string GroqApiKey { get; set; } = "";
         [JsonPropertyName("deepgram_api_key")] public string DeepgramApiKey { get; set; } = "";
         [JsonPropertyName("language")] public string Language { get; set; } = "";
@@ -165,15 +165,19 @@ namespace AEDictation
                 s.GeminiApiKey = s.LegacyGeminiKey.Trim();
             if (string.IsNullOrWhiteSpace(s.GeminiModel))
                 s.GeminiModel = string.IsNullOrWhiteSpace(s.LegacyGeminiModel)
-                    ? "gemini-3.5-transcribe" : s.LegacyGeminiModel.Trim();
+                    ? "gemini-transcribe-1" : s.LegacyGeminiModel.Trim();
             // Google retired these for new keys (the API answers 404)
             if (s.GeminiModel == "gemini-2.0-flash-lite" || s.GeminiModel == "gemini-2.0-flash"
                 || s.GeminiModel == "gemini-2.5-flash-lite")
-                s.GeminiModel = "gemini-3.5-transcribe";
+                s.GeminiModel = "gemini-transcribe-1";
             // the old default was the 2.5 flash; it answered 1.4s once but
-            // 8-9s on repeat while the transcribe model stayed at 1.4s
+            // 8-9s on repeat while the transcribe model stayed fast
             if (s.GeminiModel == "gemini-2.5-flash")
-                s.GeminiModel = "gemini-3.5-transcribe";
+                s.GeminiModel = "gemini-transcribe-1";
+            // 3.1-flash-lite was the old safety net; measured 2.3s on the same
+            // clip where transcribe-1 took 0.63s, so move those users forward
+            if (s.GeminiModel == "gemini-3.1-flash-lite")
+                s.GeminiModel = "gemini-transcribe-1";
 
             if (!string.IsNullOrWhiteSpace(s.Provider))
                 s.Provider = s.Provider.Trim().ToLowerInvariant();
