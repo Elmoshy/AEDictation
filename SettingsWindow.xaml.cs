@@ -65,23 +65,46 @@ namespace AEDictation
         private void ShowPage(string page)
         {
             if (EnginePage == null) return;
-            EnginePage.Visibility = page == "engine" ? Visibility.Visible : Visibility.Collapsed;
-            ActionsPage.Visibility = page == "actions" ? Visibility.Visible : Visibility.Collapsed;
-            AboutPage.Visibility = page == "about" ? Visibility.Visible : Visibility.Collapsed;
+            var target = page == "actions" ? (UIElement)ActionsPage : page == "about" ? (UIElement)AboutPage : EnginePage;
+            SetPage(EnginePage, target == EnginePage);
+            SetPage(ActionsPage, target == ActionsPage);
+            SetPage(AboutPage, target == AboutPage);
             Highlight(NavEngine, page == "engine");
             Highlight(NavActions, page == "actions");
             Highlight(NavAbout, page == "about");
             MainScroll.ScrollToTop();
         }
 
+        private static void SetPage(UIElement page, bool show)
+        {
+            if (page == null) return;
+            if (show)
+            {
+                if (page.Visibility == Visibility.Visible && page.Opacity > 0.99) return;
+                page.Visibility = Visibility.Visible;
+                page.Opacity = 0;
+                page.RenderTransform = new System.Windows.Media.TranslateTransform(0, 10);
+                page.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
+                { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
+                ((System.Windows.Media.TranslateTransform)page.RenderTransform).BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(260))
+                    { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
+            }
+            else
+            {
+                page.Visibility = Visibility.Collapsed;
+                page.Opacity = 0;
+            }
+        }
+
         private static void Highlight(Button nav, bool active)
         {
             if (nav == null) return;
             nav.Background = active
-                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x2E, 0x2E, 0xCC, 0x71))
+                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x24, 0x2E, 0xCC, 0x71))
                 : System.Windows.Media.Brushes.Transparent;
             nav.Foreground = active
-                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2E, 0xCC, 0x71))
+                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x5B, 0xE0, 0x92))
                 : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xB9, 0xC0, 0xCC));
         }
 

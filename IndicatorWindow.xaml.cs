@@ -160,6 +160,11 @@ namespace AEDictation
             Panel(ResultPanel);
             double target = Math.Max(170, Math.Min(320, 110 + text.Length * 6.5));
             Appear(target);
+            // subtle confirmation pop
+            PillScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.985, 1.0, TimeSpan.FromMilliseconds(260))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            PillScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.985, 1.0, TimeSpan.FromMilliseconds(260))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             HideLater(hideAfter);
         }
 
