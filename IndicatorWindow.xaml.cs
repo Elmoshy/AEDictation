@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -18,11 +19,16 @@ namespace AEDictation
         private readonly float[] _hist = new float[BARS];
         private readonly double[] _disp = new double[BARS];
         private readonly DispatcherTimer _t;
-        private static readonly SolidColorBrush Green = Make(0x2E, 0xCC, 0x71);
-        private static readonly SolidColorBrush Red = Make(0xFF, 0x4D, 0x4F);
+        private static readonly SolidColorBrush Green = Make(0x34, 0xD5, 0x7A);
+        private static readonly SolidColorBrush GreenDim = Make(0x2E, 0xCC, 0x71);
+        private static readonly SolidColorBrush Red = Make(0xFF, 0x5A, 0x5C);
+        private static readonly Color GreenGlow = Color.FromRgb(0x2E, 0xCC, 0x71);
+        private static readonly Color RedGlow = Color.FromRgb(0xFF, 0x5A, 0x5C);
+        private static readonly Color NeutralGlow = Color.FromRgb(0x00, 0x00, 0x00);
         private float _peak;
         private DateTime _start;
         private int _gen, _tick;
+        private UIElement _activePanel;
 
         private static SolidColorBrush Make(byte r, byte g, byte b)
         {
@@ -34,19 +40,41 @@ namespace AEDictation
         public IndicatorWindow()
         {
             InitializeComponent();
-            double gap = (112.0 - BARS * 3) / (BARS - 1);
+            _activePanel = RecPanel;
+            double waveWidth = 126.0;
+            double barW = 3.5;
+            double gap = (waveWidth - BARS * barW) / (BARS - 1);
             for (int i = 0; i < BARS; i++)
             {
-                var r = new Rectangle { Width = 3, Height = 3, RadiusX = 1.5, RadiusY = 1.5, Fill = Green };
-                Canvas.SetLeft(r, i * (3 + gap));
-                Canvas.SetTop(r, 12.5);
+                var r = new Rectangle
+                {
+                    Width = barW,
+                    Height = 3,
+                    RadiusX = 1.75,
+                    RadiusY = 1.75,
+                    Fill = new LinearGradientBrush(Color.FromRgb(0x7A, 0xF0, 0xAE), Color.FromRgb(0x2E, 0xCC, 0x71), 90)
+                };
+                Canvas.SetLeft(r, i * (barW + gap));
+                Canvas.SetTop(r, 13.5);
                 Wave.Children.Add(r);
                 _bars[i] = r;
             }
             _t = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
             _t.Tick += OnTick;
-            Dot.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.25, TimeSpan.FromMilliseconds(650))
-            { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+
+            var dotPulse = new DoubleAnimation(1.0, 0.25, TimeSpan.FromMilliseconds(700))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            };
+            Dot.BeginAnimation(OpacityProperty, dotPulse);
+            DotGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 0.08, TimeSpan.FromMilliseconds(700))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            });
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -69,34 +97,46 @@ namespace AEDictation
             Array.Clear(_disp, 0, BARS);
             _start = DateTime.Now;
             Timer.Text = "0:00";
+            SetPillGlow(GreenGlow, 0.22);
             Panel(RecPanel);
             Spin.BeginAnimation(RotateTransform.AngleProperty, null);
-            Appear(240);
+            Appear(280);
             _t.Start();
         }
 
         public void ShowProcessing()
         {
             _gen++;
+            _t.Stop();
+            SetPillGlow(GreenGlow, 0.16);
             Panel(BusyPanel);
-            Appear(150);
+            Appear(210);
             Spin.BeginAnimation(RotateTransform.AngleProperty,
-                new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(900)) { RepeatBehavior = RepeatBehavior.Forever });
+                new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(900))
+                {
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = null
+                });
         }
 
         public void ShowDone(string text)
         {
-            Result("OK", Green, text, 1400);
+            SetPillGlow(GreenGlow, 0.18);
+            Result("\uE73E", Green, "#2438C96A", text, 1400);
         }
 
         public void ShowError(string msg)
         {
-            Result("!", Red, msg, 2400);
-            var k = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(400) };
-            double[] xs = { 0, -8, 8, -5, 5, 0 };
-            int[] ts = { 0, 70, 150, 230, 310, 390 };
-            for (int i = 0; i < xs.Length; i++)
-                k.KeyFrames.Add(new LinearDoubleKeyFrame(xs[i], KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ts[i]))));
+            SetPillGlow(RedGlow, 0.20);
+            Result("\uE783", Red, "#30FF5A5C", msg, 2400);
+
+            var k = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(420) };
+            k.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))));
+            k.KeyFrames.Add(new EasingDoubleKeyFrame(-7, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(60))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            k.KeyFrames.Add(new EasingDoubleKeyFrame(7, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(130))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+            k.KeyFrames.Add(new EasingDoubleKeyFrame(-4, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(210))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+            k.KeyFrames.Add(new EasingDoubleKeyFrame(4, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(290))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+            k.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(420))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             Shift.BeginAnimation(TranslateTransform.XProperty, k);
         }
 
@@ -105,52 +145,105 @@ namespace AEDictation
             HideAnimated(++_gen);
         }
 
-        private void Result(string icon, Brush color, string text, int hideAfter)
+        private void Result(string icon, Brush color, string badgeColor, string text, int hideAfter)
         {
             _gen++;
             _t.Stop();
             Spin.BeginAnimation(RotateTransform.AngleProperty, null);
             if (text == null) text = "";
             text = text.Replace("\r", " ").Replace("\n", " ");
-            if (text.Length > 30) text = text.Substring(0, 30) + "...";
+            if (text.Length > 34) text = text.Substring(0, 34) + "...";
             ResultIcon.Text = icon;
             ResultIcon.Foreground = color;
+            ResultBadge.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(badgeColor));
             ResultText.Text = text;
             Panel(ResultPanel);
-            Appear(Math.Max(120, Math.Min(280, 90 + text.Length * 7)));
+            double target = Math.Max(170, Math.Min(320, 110 + text.Length * 6.5));
+            Appear(target);
             HideLater(hideAfter);
         }
 
         // ---------- helpers ----------
         private void Panel(UIElement p)
         {
-            RecPanel.Visibility = p == RecPanel ? Visibility.Visible : Visibility.Collapsed;
-            BusyPanel.Visibility = p == BusyPanel ? Visibility.Visible : Visibility.Collapsed;
-            ResultPanel.Visibility = p == ResultPanel ? Visibility.Visible : Visibility.Collapsed;
+            if (ReferenceEquals(_activePanel, p))
+            {
+                p.Visibility = Visibility.Visible;
+                p.BeginAnimation(OpacityProperty, null);
+                p.Opacity = 1;
+                return;
+            }
+
+            var old = _activePanel;
+            _activePanel = p;
+
+            if (old != null)
+            {
+                var fadeOut = new DoubleAnimation(old.Opacity, 0, TimeSpan.FromMilliseconds(120))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                fadeOut.Completed += (_, __) =>
+                {
+                    if (!ReferenceEquals(_activePanel, old))
+                        old.Visibility = Visibility.Collapsed;
+                };
+                old.BeginAnimation(OpacityProperty, fadeOut);
+            }
+
+            p.Visibility = Visibility.Visible;
+            p.Opacity = 0;
+            p.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
         }
 
         private void Appear(double width)
         {
-            if (!IsVisible)
+            bool firstShow = !IsVisible;
+            if (firstShow)
             {
                 var wa = SystemParameters.WorkArea;
                 Left = wa.Left + (wa.Width - Width) / 2;
                 Top = wa.Bottom - Height;
                 Opacity = 0;
-                Pill.Width = 44;
+                Pill.Width = 52;
+                PillScale.ScaleX = 0.96;
+                PillScale.ScaleY = 0.96;
                 Show();
-                Shift.BeginAnimation(TranslateTransform.YProperty, Anim(30, 0, 450));
+                Shift.BeginAnimation(TranslateTransform.YProperty, Anim(24, 0, 380));
             }
-            BeginAnimation(OpacityProperty, Anim(Opacity, 1, 220));
-            Pill.BeginAnimation(WidthProperty,
-                new DoubleAnimation(width, TimeSpan.FromMilliseconds(420))
-                { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 } });
+
+            BeginAnimation(OpacityProperty, Anim(Opacity, 1, 180));
+
+            var widthAnim = new DoubleAnimation { To = width, Duration = TimeSpan.FromMilliseconds(420) };
+            widthAnim.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+            Pill.BeginAnimation(WidthProperty, widthAnim);
+
+            PillScale.BeginAnimation(ScaleTransform.ScaleXProperty, Anim(PillScale.ScaleX, 1.0, 260));
+            PillScale.BeginAnimation(ScaleTransform.ScaleYProperty, Anim(PillScale.ScaleY, 1.0, 260));
         }
 
         private static DoubleAnimation Anim(double from, double to, int ms)
         {
             return new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms))
-            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+        }
+
+        private void SetPillGlow(Color color, double opacity)
+        {
+            if (PillShadow == null) return;
+            PillShadow.Color = color;
+            PillShadow.BeginAnimation(DropShadowEffect.OpacityProperty, new DoubleAnimation
+            {
+                To = opacity,
+                Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            PillShadow.BlurRadius = 28;
         }
 
         private async void HideLater(int ms)
@@ -163,12 +256,15 @@ namespace AEDictation
         private async void HideAnimated(int g)
         {
             _t.Stop();
-            BeginAnimation(OpacityProperty, Anim(Opacity, 0, 200));
-            Shift.BeginAnimation(TranslateTransform.YProperty, Anim(0, 18, 200));
-            await Task.Delay(240);
+            BeginAnimation(OpacityProperty, Anim(Opacity, 0, 180));
+            Shift.BeginAnimation(TranslateTransform.YProperty, Anim(0, 14, 200));
+            PillScale.BeginAnimation(ScaleTransform.ScaleXProperty, Anim(PillScale.ScaleX, 0.98, 180));
+            PillScale.BeginAnimation(ScaleTransform.ScaleYProperty, Anim(PillScale.ScaleY, 0.98, 180));
+            await Task.Delay(220);
             if (g == _gen)
             {
                 Spin.BeginAnimation(RotateTransform.AngleProperty, null);
+                SetPillGlow(NeutralGlow, 0.45);
                 Hide();
             }
         }
@@ -186,10 +282,16 @@ namespace AEDictation
             }
             for (int i = 0; i < BARS; i++)
             {
-                _disp[i] += (_hist[i] - _disp[i]) * 0.4;
-                double h = 3 + Math.Min(1.0, _disp[i]) * 24;
+                _disp[i] += (_hist[i] - _disp[i]) * 0.38;
+                double level = Math.Min(1.0, _disp[i]);
+                double h = 3 + level * 24;
                 _bars[i].Height = h;
-                Canvas.SetTop(_bars[i], (28 - h) / 2);
+                Canvas.SetTop(_bars[i], (30 - h) / 2);
+                // subtle brightness by level
+                byte g = (byte)(180 + (int)(60 * level));
+                byte r = (byte)(70 + (int)(70 * (1 - level)));
+                ((LinearGradientBrush)_bars[i].Fill).GradientStops[0].Color = Color.FromRgb(r, (byte)Math.Min(255, g + 20), (byte)(140 + (int)(40 * level)));
+                ((LinearGradientBrush)_bars[i].Fill).GradientStops[1].Color = Color.FromRgb(0x2E, 0xCC, 0x71);
             }
             var el = DateTime.Now - _start;
             Timer.Text = (int)el.TotalMinutes + ":" + el.Seconds.ToString("00");

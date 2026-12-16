@@ -21,6 +21,10 @@ namespace AEDictation
         public SettingsWindow(AppSettings s, HotkeyService hk)
         {
             InitializeComponent();
+            Opacity = 0;
+            Loaded += (_, __) => BeginAnimation(OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
+                { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
             SourceInitialized += (_, __) => ApplyDarkTitleBar();
             _s = s;
             _hk = hk;
@@ -74,7 +78,7 @@ namespace AEDictation
         {
             if (nav == null) return;
             nav.Background = active
-                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1E, 0x2A, 0x39))
+                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x2E, 0x2E, 0xCC, 0x71))
                 : System.Windows.Media.Brushes.Transparent;
             nav.Foreground = active
                 ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2E, 0xCC, 0x71))
