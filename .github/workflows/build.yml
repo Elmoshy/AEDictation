@@ -1,0 +1,118 @@
+name: Build AEDictation Installer
+
+on:
+  push:
+    branches: [ master, main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Read and validate app version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content "AEDictation.csproj"
+          $appVersion = $project.Project.PropertyGroup.Version
+          if (-not $appVersion) {
+            throw "Version was not found in AEDictation.csproj"
+          }
+
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tagVersion = "${{ github.ref_name }}".TrimStart("v")
+            if ($tagVersion -ne $appVersion) {
+              throw "Release tag v$tagVersion does not match project version $appVersion"
+            }
+          }
+
+          "APP_VERSION=$appVersion" >> $env:GITHUB_ENV
+          Write-Host "Building AEDictation version $appVersion"
+
+      - name: Publish AEDictation (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish AEDictation.csproj -c Release -r win-x64 -o out
+          if ($LASTEXITCODE -ne 0) {
+            throw "dotnet publish failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Build Installer with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "ISCC.exe not found after installation."
+          }
+
+          & $iscc "/DAppVersion=$env:APP_VERSION" "installer\aedictation.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC.exe failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Upload Installer (AEDictation-Setup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEDictation-Setup
+          path: dist\AEDictation-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Upload Portable Output (out)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEDictation-portable
+          path: out\
+          if-no-files-found: error
+
+      - name: Prepare release assets
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Package portable build
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $portable = "release-assets\AEDictation-portable"
+          if (-not (Test-Path $portable)) {
+            throw "Portable artifact was not downloaded."
+          }
+
+          $setup = Get-ChildItem "release-assets\AEDictation-Setup\*.exe" -File | Select-Object -First 1
+          if (-not $setup) {
+            throw "Installer executable was not found."
+          }
+
+          Compress-Archive -Path "$portable\*" -DestinationPath "release-assets\AEDictation-portable-win-x64.zip" -Force
+          "SETUP_PATH=$($setup.FullName)" >> $env:GITHUB_ENV
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: AEDictation ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            ${{ env.SETUP_PATH }}
+            release-assets/AEDictation-portable-win-x64.zip

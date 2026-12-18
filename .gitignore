@@ -1,0 +1,11 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+dist/
+*.zip
+
+node_modules/
+frames/
+docs/
